@@ -11,13 +11,18 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '8.9'
+          gradle-version: '9.3.1'
       - run: unzip -o browser.zip
       - name: App icon
         run: |
           mkdir -p app/src/main/res/drawable-nodpi
           curl -fL --retry 3 "https://i.postimg.cc/jxDc3QRj/IMG-20261229-WA0000.webp?dl=1" -o app/src/main/res/drawable-nodpi/appicon.webp
-      - name: Build release
+      - name: uBlock Origin
+        run: |
+          U=https://github.com/gorhill/uBlock/releases/download/1.78.2/uBlock0_1.78.2.firefox
+          curl -fL --retry 3 "$U.signed.xpi" -o ubo.xpi || curl -fL --retry 3 "$U.xpi" -o ubo.xpi
+          unzip -q -o ubo.xpi -d app/src/main/assets/ublock
+      - name: Build
         shell: bash
         run: gradle assembleRelease 2>&1 | tee build.log
       - name: Show build errors
@@ -35,14 +40,9 @@ jobs:
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           echo "$KEY_B64" | base64 -d > key.jks
           $BT/zipalign -f 4 app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
-          $BT/apksigner sign --ks key.jks --ks-pass env:KEY_PASS --out PrivateBrowser.apk aligned.apk
-          $BT/apksigner verify --verbose PrivateBrowser.apk
+          $BT/apksigner sign --ks key.jks --ks-pass env:KEY_PASS --out PrivateBrowserBeta.apk aligned.apk
+          $BT/apksigner verify PrivateBrowserBeta.apk
       - uses: actions/upload-artifact@v6
         with:
-          name: PrivateBrowser-release
-          path: PrivateBrowser.apk
-      - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v6
-        with:
-          name: PrivateBrowser-test-burp
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: PrivateBrowser-${{ github.ref_name }}
+          path: PrivateBrowserBeta.apk
